@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Home</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#1e332e;color:#1e332e;font-family:"Avenir Next",Avenir,sans-serif;padding:20px 16px 12px;-webkit-user-select:none}
+.wrap{display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;height:100%}
+header{display:-webkit-flex;display:flex;-webkit-justify-content:space-between;justify-content:space-between;-webkit-align-items:baseline;align-items:baseline;color:#f1f0e4;margin-bottom:12px}
+h1{font-size:34px;font-weight:600}
+#status{font-size:14px;color:#a9c2b1}
+main{-webkit-flex:1;flex:1;display:-webkit-flex;display:flex;min-height:0}
+section{background:#f1f0e4;border-radius:14px;padding:14px 16px;overflow:auto;-webkit-overflow-scrolling:touch}
+#week{width:55%;margin-right:12px}
+.side{width:45%;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;min-height:0}
+.side section{-webkit-flex:1;flex:1;min-height:0}
+#chores{margin-bottom:12px}
+h2{font-size:18px;margin-bottom:6px}
+.day{display:-webkit-flex;display:flex;border-top:1px solid #ccd3c4;padding:7px 0}
+.day b{width:74px;-webkit-flex-shrink:0;flex-shrink:0;font-size:15px}
+.ev{font-size:16px;line-height:1.4}
+.ev span{color:#587165;margin-right:6px}
+.item{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid #ccd3c4;font:inherit;font-size:16px;color:inherit;padding:9px 0}
+.item small{float:right;color:#587165;font-size:13px}
+.item.late small{color:#a5431f;font-weight:600}
+.item.armed{background:#e8b93f}
+footer{display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;color:#f1f0e4;margin-top:10px}
+.goal{-webkit-flex:1;flex:1;min-width:240px;margin-right:16px;font-size:16px}
+.bar{height:12px;background:#3d574e;border-radius:6px;margin-top:5px;overflow:hidden}
+.bar i{display:block;height:100%;background:#e8b93f}
+</style></head><body>
+<div class="wrap">
+<header><h1 id="today"></h1><div id="status"></div></header>
+<main><section id="week"></section>
+<div class="side"><section id="chores"></section><section id="jobs"></section></div></main>
+<footer id="goals"></footer>
+</div>
+<script>
+(function(){
+var cfg={},n=0;
+location.hash.slice(1).split('&').forEach(function(p){var i=p.indexOf('=');if(i>0)cfg[p.slice(0,i)]=decodeURIComponent(p.slice(i+1));});
+function $(id){return document.getElementById(id);}
+function el(tag,cls,text,parent){var e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;if(parent)parent.appendChild(e);return e;}
+function box(id,title){var b=$(id);b.innerHTML='';el('h2','',title,b);return b;}
+function item(parent,type,t,label,note,late){
+  var b=el('button','item'+(late?' late':''),label,parent);el('small','',note,b);
+  b.onclick=function(){
+    if(b.className.indexOf('armed')<0){b.className+=' armed';b.firstChild.nodeValue='Tap again: '+label+' is done';
+      setTimeout(function(){b.className=b.className.replace(' armed','');b.firstChild.nodeValue=label;},4000);return;}
+    if(!cfg.u){b.parentNode.removeChild(b);return;}
+    $('status').textContent='Saving…';
+    load('&done='+type+'&row='+t.row+'&name='+encodeURIComponent(label));
+  };
+}
+function render(d){
+  var w=box('week','This week');
+  d.days.forEach(function(day){
+    var r=el('div','day','',w);el('b','',day.label,r);var c=el('div','','',r);
+    if(!day.events.length)el('div','ev','—',c);
+    day.events.forEach(function(e){var v=el('div','ev','',c);el('span','',e.time,v);v.appendChild(document.createTextNode(e.title));});
+  });
+  var c=box('chores','Around the house');
+  d.chores.forEach(function(t){item(c,'chore',t,t.name,t.due<0?(-t.due)+' days overdue':t.due===0?'Today':'In '+t.due+' days',t.due<0);});
+  if(!d.chores.length)el('p','ev','Nothing due this week.',c);
+  var j=box('jobs','House jobs');
+  d.jobs.forEach(function(t){item(j,'job',t,t.name,t.goal,false);});
+  if(!d.jobs.length)el('p','ev','Add a job in your sheet.',j);
+  var g=$('goals');g.innerHTML='';
+  d.goals.forEach(function(x){
+    var e=el('div','goal',x.name+'  '+x.done+' of '+x.total,g);
+    el('i','','',el('div','bar','',e)).style.width=(x.total?100*x.done/x.total:0)+'%';
+  });
+}
+function demo(){
+  var days=[],i,d;
+  for(i=0;i<7;i++){d=new Date();d.setDate(d.getDate()+i);days.push({label:d.toString().slice(0,3)+' '+d.getDate(),events:i===1?[{time:'18:30',title:'Dinner out'}]:[]});}
+  render({days:days,chores:[{name:'Test smoke alarms',due:-3},{name:'Clean aircon filters',due:0},{name:'Descale kettle',due:4}],
+    jobs:[{name:'Sort the hall cupboard',goal:'Games night'},{name:'Sell the spare chair',goal:'Games night'}],
+    goals:[{name:'Games night in the dining room',done:2,total:5}]});
+  $('status').textContent='Sample data';
+}
+function load(extra){
+  var cb='cal'+(++n),s=document.createElement('script'),timer;
+  function end(){clearTimeout(timer);window[cb]=function(){};if(s.parentNode)s.parentNode.removeChild(s);}
+  function fail(msg){end();$('status').textContent=msg;}
+  window[cb]=function(d){end();if(d.error){$('status').textContent=d.error;return;}render(d);$('status').textContent='Updated '+new Date().toTimeString().slice(0,5);};
+  timer=setTimeout(function(){fail('Can’t connect. Trying again soon.');},30000);
+  s.onerror=function(){fail('Can’t connect. Trying again soon.');};
+  s.src=cfg.u+'?key='+encodeURIComponent(cfg.k)+'&callback='+cb+(extra||'')+'&t='+Date.now();
+  document.body.appendChild(s);
+}
+function tick(){$('today').textContent=new Date().toDateString().slice(0,10);}
+tick();setInterval(tick,60000);
+if(cfg.u){load();setInterval(function(){load();},600000);}else demo();
+})();
+</script></body></html>
